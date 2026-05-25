@@ -1,0 +1,1861 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>FarmBook — Smart Farm Management</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.19.0/dist/tabler-icons.min.css" />
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+
+<!-- ============================================================
+     FARMBOOK — COMPLETE SINGLE FILE APP
+     Stack: Vanilla HTML + CSS + JavaScript
+     Storage: localStorage (no backend required)
+     Features:
+       - User auth (sign up / login) with roles
+       - Dashboard with stats and activity feed
+       - Farm, Crop, Employee, Activity management
+       - Reports with Chart.js charts
+       - AI Insights via Anthropic API
+       - Notifications panel
+       - Fully responsive (mobile-first)
+     ============================================================ -->
+
+<style>
+/* ======================== RESET & VARIABLES ======================== */
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --green:        #2d6a4f;
+  --green-light:  #52b788;
+  --green-pale:   #d8f3dc;
+  --green-mid:    #74c69d;
+  --amber:        #e9c46a;
+  --amber-dark:   #f4a261;
+  --red:          #e76f51;
+  --blue:         #457b9d;
+  --bg:           #f0f4f1;
+  --card:         #ffffff;
+  --text:         #1b1b1b;
+  --muted:        #6b7280;
+  --border:       #e5e7eb;
+  --sidebar-w:    220px;
+  --radius:       12px;
+  --shadow:       0 1px 4px rgba(0,0,0,.08);
+}
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  font-size: 14px;
+}
+
+.app { display: flex; min-height: 100vh; }
+
+/* ======================== SIDEBAR ======================== */
+.sidebar {
+  width: var(--sidebar-w);
+  background: var(--green);
+  color: #fff;
+  display: flex;
+  flex-direction: column;
+  position: fixed;
+  top: 0; left: 0;
+  height: 100vh;
+  z-index: 100;
+  transition: transform .3s;
+}
+
+.sidebar-logo {
+  padding: 20px 16px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border-bottom: 1px solid rgba(255,255,255,.15);
+}
+
+.sidebar-logo .logo-icon {
+  width: 36px; height: 36px;
+  background: var(--green-light);
+  border-radius: 8px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 18px;
+}
+
+.sidebar-logo span { font-size: 18px; font-weight: 700; letter-spacing: -.5px; }
+
+.sidebar nav { flex: 1; padding: 12px 8px; overflow-y: auto; }
+
+.nav-group { margin-bottom: 6px; }
+
+.nav-label {
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  color: rgba(255,255,255,.5);
+  padding: 8px 10px 4px;
+}
+
+.nav-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  cursor: pointer;
+  color: rgba(255,255,255,.8);
+  transition: .15s;
+  font-size: 13.5px;
+  position: relative;
+}
+
+.nav-item:hover  { background: rgba(255,255,255,.12); color: #fff; }
+.nav-item.active { background: rgba(255,255,255,.18); color: #fff; font-weight: 500; }
+.nav-item i      { font-size: 18px; flex-shrink: 0; }
+
+.nav-badge {
+  position: absolute; right: 10px;
+  background: var(--amber-dark);
+  color: #fff; border-radius: 20px;
+  font-size: 10px; font-weight: 600;
+  padding: 1px 6px;
+}
+
+.sidebar-footer { padding: 12px 8px; border-top: 1px solid rgba(255,255,255,.15); }
+
+.user-card {
+  display: flex; align-items: center; gap: 10px;
+  padding: 10px 12px; border-radius: 8px;
+  cursor: pointer; transition: .15s;
+}
+.user-card:hover { background: rgba(255,255,255,.1); }
+
+.avatar {
+  width: 34px; height: 34px;
+  border-radius: 50%;
+  background: var(--green-light);
+  display: flex; align-items: center; justify-content: center;
+  font-weight: 600; font-size: 13px; flex-shrink: 0;
+}
+
+.user-info p    { font-size: 13px; font-weight: 500; color: #fff; line-height: 1.2; }
+.user-info span { font-size: 11px; color: rgba(255,255,255,.6); }
+
+/* ======================== MAIN CONTENT ======================== */
+.main {
+  margin-left: var(--sidebar-w);
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+}
+
+.topbar {
+  background: var(--card);
+  border-bottom: 1px solid var(--border);
+  padding: 0 24px;
+  height: 58px;
+  display: flex; align-items: center; justify-content: space-between;
+  position: sticky; top: 0; z-index: 50;
+}
+
+.topbar-left  { display: flex; align-items: center; gap: 16px; }
+.page-title   { font-size: 16px; font-weight: 600; color: var(--text); }
+.topbar-right { display: flex; align-items: center; gap: 12px; }
+
+.icon-btn {
+  width: 36px; height: 36px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--card);
+  display: flex; align-items: center; justify-content: center;
+  cursor: pointer; color: var(--muted); transition: .15s;
+  position: relative;
+}
+.icon-btn:hover { background: var(--bg); color: var(--text); }
+
+.notif-dot {
+  position: absolute; top: 6px; right: 6px;
+  width: 7px; height: 7px;
+  background: var(--red); border-radius: 50%;
+}
+
+.content { padding: 24px; flex: 1; }
+
+/* ======================== CARDS ======================== */
+.card {
+  background: var(--card);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  border: 1px solid var(--border);
+  margin-bottom: 0;
+}
+
+.card-header {
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--border);
+  display: flex; align-items: center; justify-content: space-between;
+}
+.card-header h3 { font-size: 14px; font-weight: 600; }
+.card-body      { padding: 20px; }
+
+/* ======================== STAT CARDS ======================== */
+.stats-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 16px;
+  margin-bottom: 24px;
+}
+
+.stat-card {
+  background: var(--card);
+  border-radius: var(--radius);
+  padding: 18px 20px;
+  box-shadow: var(--shadow);
+  border: 1px solid var(--border);
+  display: flex; flex-direction: column; gap: 8px;
+}
+
+.stat-icon {
+  width: 42px; height: 42px;
+  border-radius: 10px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 20px;
+  margin-bottom: 4px;
+}
+.stat-icon.green  { background: var(--green-pale); color: var(--green); }
+.stat-icon.amber  { background: #fef3c7; color: #b45309; }
+.stat-icon.blue   { background: #dbeafe; color: #1d4ed8; }
+.stat-icon.red    { background: #fee2e2; color: #dc2626; }
+
+.stat-label  { font-size: 12px; color: var(--muted); font-weight: 500; }
+.stat-value  { font-size: 26px; font-weight: 700; color: var(--text); line-height: 1; }
+.stat-change { font-size: 12px; color: #16a34a; display: flex; align-items: center; gap: 3px; }
+.stat-change.neg { color: var(--red); }
+
+/* ======================== GRID LAYOUTS ======================== */
+.grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 24px; }
+
+/* ======================== TABLES ======================== */
+.table-wrap { overflow-x: auto; }
+
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+
+th {
+  text-align: left; padding: 10px 14px;
+  font-size: 11px; font-weight: 600;
+  text-transform: uppercase; letter-spacing: .5px;
+  color: var(--muted);
+  background: var(--bg);
+  border-bottom: 1px solid var(--border);
+}
+
+td { padding: 12px 14px; border-bottom: 1px solid var(--border); color: var(--text); }
+tr:last-child td { border-bottom: none; }
+tr:hover td { background: #fafafa; }
+
+/* ======================== BADGES ======================== */
+.badge {
+  display: inline-flex; align-items: center;
+  padding: 3px 10px; border-radius: 20px;
+  font-size: 11px; font-weight: 600; gap: 4px;
+}
+.badge.green  { background: var(--green-pale); color: var(--green); }
+.badge.amber  { background: #fef3c7; color: #b45309; }
+.badge.blue   { background: #dbeafe; color: #1d4ed8; }
+.badge.red    { background: #fee2e2; color: #dc2626; }
+.badge.gray   { background: #f3f4f6; color: #4b5563; }
+.badge.purple { background: #ede9fe; color: #6d28d9; }
+
+/* ======================== BUTTONS ======================== */
+.btn {
+  display: inline-flex; align-items: center; gap: 8px;
+  padding: 9px 16px; border-radius: 8px;
+  font-size: 13px; font-weight: 500; cursor: pointer;
+  border: 1px solid var(--border);
+  background: var(--card); color: var(--text);
+  transition: .15s;
+}
+.btn:hover { background: var(--bg); }
+
+.btn-primary { background: var(--green); color: #fff; border-color: var(--green); }
+.btn-primary:hover { background: #245a41; border-color: #245a41; }
+
+.btn-sm { padding: 6px 12px; font-size: 12px; }
+
+.btn-danger { background: #fee2e2; color: var(--red); border-color: #fecaca; }
+.btn-danger:hover { background: #fecaca; }
+
+/* ======================== FORMS ======================== */
+.form-group { margin-bottom: 16px; }
+
+.form-group label {
+  display: block;
+  font-size: 12px; font-weight: 600;
+  color: var(--muted);
+  margin-bottom: 6px;
+  text-transform: uppercase; letter-spacing: .4px;
+}
+
+input, select, textarea {
+  width: 100%;
+  padding: 9px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font-size: 13px; color: var(--text);
+  background: var(--card);
+  outline: none; transition: .15s;
+  font-family: inherit;
+}
+
+input:focus, select:focus, textarea:focus {
+  border-color: var(--green);
+  box-shadow: 0 0 0 3px rgba(45,106,79,.1);
+}
+
+textarea { resize: vertical; min-height: 80px; }
+
+.form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+
+/* ======================== MODAL ======================== */
+.modal-overlay {
+  position: fixed; inset: 0;
+  background: rgba(0,0,0,.45);
+  z-index: 200;
+  display: flex; align-items: center; justify-content: center;
+  padding: 20px;
+}
+
+.modal {
+  background: var(--card);
+  border-radius: 16px;
+  width: 100%; max-width: 520px;
+  max-height: 90vh; overflow-y: auto;
+  box-shadow: 0 20px 60px rgba(0,0,0,.2);
+}
+
+.modal-header {
+  padding: 20px 24px;
+  border-bottom: 1px solid var(--border);
+  display: flex; align-items: center; justify-content: space-between;
+}
+.modal-header h2 { font-size: 16px; font-weight: 600; }
+.modal-body      { padding: 24px; }
+.modal-footer    { padding: 16px 24px; border-top: 1px solid var(--border); display: flex; justify-content: flex-end; gap: 10px; }
+
+/* ======================== AUTH SCREEN ======================== */
+.auth-screen {
+  min-height: 100vh;
+  display: flex; align-items: center; justify-content: center;
+  background: linear-gradient(135deg, #1b4332 0%, #2d6a4f 50%, #52b788 100%);
+  padding: 20px;
+}
+
+.auth-card {
+  background: #fff; border-radius: 20px;
+  padding: 40px; width: 100%; max-width: 420px;
+  box-shadow: 0 20px 60px rgba(0,0,0,.3);
+}
+
+.auth-logo { text-align: center; margin-bottom: 28px; }
+
+.auth-logo .logo-big {
+  width: 60px; height: 60px;
+  background: var(--green-pale); border-radius: 16px;
+  display: inline-flex; align-items: center; justify-content: center;
+  font-size: 30px; margin-bottom: 12px;
+}
+
+.auth-logo h1    { font-size: 24px; font-weight: 700; color: var(--green); }
+.auth-logo p     { color: var(--muted); font-size: 13px; margin-top: 4px; }
+
+.auth-tabs {
+  display: flex; background: var(--bg);
+  border-radius: 10px; padding: 4px; margin-bottom: 24px;
+}
+
+.auth-tab {
+  flex: 1; padding: 8px; text-align: center;
+  border-radius: 7px; cursor: pointer;
+  font-size: 13px; font-weight: 500; color: var(--muted);
+  transition: .15s;
+}
+.auth-tab.active { background: #fff; color: var(--green); box-shadow: 0 1px 4px rgba(0,0,0,.1); }
+
+.auth-btn {
+  width: 100%; padding: 12px;
+  background: var(--green); color: #fff;
+  border: none; border-radius: 10px;
+  font-size: 15px; font-weight: 600;
+  cursor: pointer; margin-top: 8px; transition: .15s;
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+}
+.auth-btn:hover { background: #245a41; }
+
+.role-select { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 6px; }
+
+.role-opt {
+  padding: 8px; border: 1.5px solid var(--border);
+  border-radius: 8px; text-align: center; cursor: pointer;
+  font-size: 12px; transition: .15s;
+}
+.role-opt.selected {
+  border-color: var(--green); background: var(--green-pale);
+  color: var(--green); font-weight: 600;
+}
+.role-opt i { display: block; font-size: 20px; margin-bottom: 4px; }
+
+/* ======================== NOTIFICATIONS ======================== */
+.notif-panel {
+  position: fixed; top: 58px; right: 16px;
+  width: 320px; background: var(--card);
+  border-radius: 12px;
+  box-shadow: 0 8px 30px rgba(0,0,0,.15);
+  border: 1px solid var(--border);
+  z-index: 150; max-height: 400px; overflow-y: auto;
+}
+
+.notif-item {
+  padding: 12px 16px; border-bottom: 1px solid var(--border);
+  display: flex; gap: 10px; cursor: pointer; transition: .15s;
+}
+.notif-item:hover { background: var(--bg); }
+.notif-item:last-child { border-bottom: none; }
+
+.notif-dot-color { width: 8px; height: 8px; border-radius: 50%; margin-top: 4px; flex-shrink: 0; }
+.notif-item p    { font-size: 13px; font-weight: 500; margin-bottom: 2px; }
+.notif-item span { font-size: 11px; color: var(--muted); }
+
+/* ======================== ACTIVITY FEED ======================== */
+.activity-item { display: flex; gap: 12px; margin-bottom: 16px; }
+
+.activity-line { display: flex; flex-direction: column; align-items: center; }
+
+.activity-dot {
+  width: 10px; height: 10px;
+  border-radius: 50%; background: var(--green-light);
+  flex-shrink: 0; margin-top: 4px;
+}
+
+.activity-connector { width: 2px; flex: 1; background: var(--border); margin-top: 2px; }
+
+.activity-content    { flex: 1; padding-bottom: 16px; }
+.activity-content p  { font-size: 13px; font-weight: 500; margin-bottom: 2px; }
+.activity-content span { font-size: 12px; color: var(--muted); }
+
+/* ======================== PROGRESS BAR ======================== */
+.progress-bar { background: var(--border); border-radius: 20px; height: 7px; overflow: hidden; }
+.progress-fill { height: 100%; border-radius: 20px; background: var(--green-light); }
+.progress-fill.amber { background: var(--amber-dark); }
+.progress-fill.red   { background: var(--red); }
+
+/* ======================== CHART CONTAINERS ======================== */
+.chart-container { position: relative; height: 220px; }
+
+/* ======================== MISC ======================== */
+.hamburger { display: none; padding: 6px; cursor: pointer; color: var(--text); }
+
+.sidebar-overlay {
+  display: none;
+  position: fixed; inset: 0;
+  background: rgba(0,0,0,.4); z-index: 99;
+}
+
+.empty-state { text-align: center; padding: 48px 24px; }
+.empty-state i { font-size: 48px; color: var(--border); margin-bottom: 12px; display: block; }
+.empty-state p { color: var(--muted); font-size: 14px; }
+
+.section-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 20px; }
+.section-header h2 { font-size: 18px; font-weight: 700; }
+
+/* ======================== RESPONSIVE ======================== */
+@media (max-width: 768px) {
+  :root { --sidebar-w: 0px; }
+
+  .sidebar          { transform: translateX(-220px); width: 220px; }
+  .sidebar.open     { transform: translateX(0); }
+  .sidebar-overlay.show { display: block; }
+  .hamburger        { display: flex; align-items: center; }
+  .main             { margin-left: 0; }
+  .grid-2           { grid-template-columns: 1fr; }
+  .form-row         { grid-template-columns: 1fr; }
+  .content          { padding: 16px; }
+  .stats-grid       { grid-template-columns: 1fr 1fr; }
+}
+
+@media (max-width: 480px) {
+  .stats-grid { grid-template-columns: 1fr; }
+}
+</style>
+</head>
+<body>
+
+<div id="root"></div>
+
+<script>
+/* ================================================================
+   FARMBOOK — JAVASCRIPT APPLICATION
+   ================================================================ */
+
+// ----------------------------------------------------------------
+// DATA LAYER — localStorage persistence
+// ----------------------------------------------------------------
+
+const STORAGE_KEY = 'farmbook_data';
+
+const defaultData = {
+  currentUser: null,
+  users: [
+    { id: 1, name: 'Admin User',    email: 'admin@farm.com',  password: 'admin123',  role: 'Admin' },
+    { id: 2, name: 'John Farmer',   email: 'farmer@farm.com', password: 'farmer123', role: 'Farmer' },
+    { id: 3, name: 'Sarah Super',   email: 'super@farm.com',  password: 'super123',  role: 'Supervisor' }
+  ],
+  farms: [
+    { id: 1, name: 'Green Valley Farm', size: 50, unit: 'hectares', location: 'Ogun State',  specialization: 'Maize & Cassava', status: 'Active' },
+    { id: 2, name: 'Sunrise Poultry',   size: 12, unit: 'acres',    location: 'Oyo State',   specialization: 'Poultry',         status: 'Active' }
+  ],
+  crops: [
+    { id: 1, farmId: 1, name: 'Maize',             plantDate: '2024-03-01', harvestDate: '2024-07-01', status: 'Growing',   yield: 0,    expectedYield: 500,  unit: 'kg' },
+    { id: 2, farmId: 1, name: 'Cassava',            plantDate: '2024-01-15', harvestDate: '2024-10-15', status: 'Growing',   yield: 0,    expectedYield: 800,  unit: 'kg' },
+    { id: 3, farmId: 2, name: 'Broiler Chickens',   plantDate: '2024-04-01', harvestDate: '2024-06-15', status: 'Harvested', yield: 1200, expectedYield: 1000, unit: 'kg' }
+  ],
+  employees: [
+    { id: 1, farmId: 1, name: 'Emeka Obi',      role: 'Field Worker', phone: '08012345678', status: 'Active', tasks: [] },
+    { id: 2, farmId: 1, name: 'Aisha Bello',    role: 'Supervisor',   phone: '08023456789', status: 'Active', tasks: [] },
+    { id: 3, farmId: 2, name: 'Tunde Adeyemi',  role: 'Field Worker', phone: '08034567890', status: 'Active', tasks: [] }
+  ],
+  activities: [
+    { id: 1, farmId: 1, date: '2024-05-20', type: 'Fertilizing', description: 'Applied NPK fertilizer to maize field',       inputs: [{ name: 'NPK Fertilizer', qty: '50', unit: 'kg' }], employeeId: 1 },
+    { id: 2, farmId: 1, date: '2024-05-18', type: 'Weeding',      description: 'Manual weeding on cassava plot',              inputs: [],                                                    employeeId: 2 },
+    { id: 3, farmId: 2, date: '2024-05-17', type: 'Feeding',      description: 'Routine feeding and water supply for birds',  inputs: [{ name: 'Poultry Feed', qty: '100', unit: 'kg' }],  employeeId: 3 }
+  ],
+  notifications: [
+    { id: 1, type: 'warning', title: 'Harvest date approaching', message: 'Maize on Green Valley Farm is due in 6 weeks',      date: '2024-05-20', read: false },
+    { id: 2, type: 'success', title: 'Yield recorded',           message: 'Broiler harvest of 1200kg recorded successfully',   date: '2024-05-18', read: false },
+    { id: 3, type: 'info',    title: 'New activity logged',      message: 'Fertilizing activity logged by Emeka',              date: '2024-05-17', read: true  }
+  ]
+};
+
+function loadData() {
+  try {
+    const d = localStorage.getItem(STORAGE_KEY);
+    return d ? JSON.parse(d) : JSON.parse(JSON.stringify(defaultData));
+  } catch (e) {
+    return JSON.parse(JSON.stringify(defaultData));
+  }
+}
+
+function saveData(d) {
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(d)); } catch (e) {}
+}
+
+// ----------------------------------------------------------------
+// APP STATE
+// ----------------------------------------------------------------
+
+let state         = loadData();
+let page          = 'dashboard';
+let sidebarOpen   = false;
+let showNotifPanel= false;
+let modal         = null;
+let editItem      = null;
+
+function save()   { saveData(state); }
+function render() {
+  const root = document.getElementById('root');
+  root.innerHTML = '';
+  if (!state.currentUser) {
+    renderAuth(root);
+  } else {
+    renderApp(root);
+  }
+}
+
+// ----------------------------------------------------------------
+// AUTH SCREEN
+// ----------------------------------------------------------------
+
+function renderAuth(root) {
+  let tab  = 'login';
+  let role = 'Farmer';
+
+  const el = document.createElement('div');
+  el.className = 'auth-screen';
+
+  function draw() {
+    el.innerHTML = `
+      <div class="auth-card">
+        <div class="auth-logo">
+          <div class="logo-big"><i class="ti ti-plant-2"></i></div>
+          <h1>FarmBook</h1>
+          <p>Smart Farm Management Platform</p>
+        </div>
+
+        <div class="auth-tabs">
+          <div class="auth-tab ${tab === 'login'  ? 'active' : ''}" onclick="authTab('login')">Sign In</div>
+          <div class="auth-tab ${tab === 'signup' ? 'active' : ''}" onclick="authTab('signup')">Sign Up</div>
+        </div>
+
+        ${tab === 'login' ? `
+          <div class="form-group">
+            <label>Email</label>
+            <input id="auth-email" type="email" placeholder="your@email.com" value="admin@farm.com" />
+          </div>
+          <div class="form-group">
+            <label>Password</label>
+            <input id="auth-pass" type="password" placeholder="Password" value="admin123" />
+          </div>
+          <div style="font-size:11px;color:var(--muted);margin-bottom:12px">
+            Demo accounts — Admin: admin@farm.com / admin123 &nbsp;|&nbsp; Farmer: farmer@farm.com / farmer123
+          </div>
+          <button class="auth-btn" onclick="doLogin()">
+            <i class="ti ti-login"></i> Sign In
+          </button>
+        ` : `
+          <div class="form-group">
+            <label>Full Name</label>
+            <input id="auth-name" placeholder="Your full name" />
+          </div>
+          <div class="form-group">
+            <label>Email</label>
+            <input id="auth-email" type="email" placeholder="your@email.com" />
+          </div>
+          <div class="form-group">
+            <label>Password</label>
+            <input id="auth-pass" type="password" placeholder="Create a password" />
+          </div>
+          <div class="form-group">
+            <label>Select Role</label>
+            <div class="role-select">
+              <div class="role-opt ${role === 'Admin'      ? 'selected' : ''}" onclick="authRole('Admin')">
+                <i class="ti ti-shield"></i>Admin
+              </div>
+              <div class="role-opt ${role === 'Farmer'     ? 'selected' : ''}" onclick="authRole('Farmer')">
+                <i class="ti ti-tractor"></i>Farmer
+              </div>
+              <div class="role-opt ${role === 'Supervisor' ? 'selected' : ''}" onclick="authRole('Supervisor')">
+                <i class="ti ti-eye"></i>Supervisor
+              </div>
+            </div>
+          </div>
+          <button class="auth-btn" onclick="doSignup()">
+            <i class="ti ti-user-plus"></i> Create Account
+          </button>
+        `}
+        <div id="auth-err" style="color:var(--red);font-size:12px;margin-top:10px;text-align:center"></div>
+      </div>`;
+  }
+
+  // Auth helpers exposed globally
+  window.authTab  = t => { tab  = t; draw(); };
+  window.authRole = r => { role = r; draw(); };
+
+  window.doLogin = () => {
+    const e = document.getElementById('auth-email')?.value;
+    const p = document.getElementById('auth-pass')?.value;
+    const u = state.users.find(u => u.email === e && u.password === p);
+    if (u) {
+      state.currentUser = u;
+      save();
+      page = 'dashboard';
+      render();
+    } else {
+      document.getElementById('auth-err').textContent = 'Invalid email or password.';
+    }
+  };
+
+  window.doSignup = () => {
+    const n = document.getElementById('auth-name')?.value;
+    const e = document.getElementById('auth-email')?.value;
+    const p = document.getElementById('auth-pass')?.value;
+    if (!n || !e || !p) { document.getElementById('auth-err').textContent = 'Please fill all fields.'; return; }
+    if (state.users.find(u => u.email === e)) { document.getElementById('auth-err').textContent = 'Email already registered.'; return; }
+    const u = { id: Date.now(), name: n, email: e, password: p, role };
+    state.users.push(u);
+    state.currentUser = u;
+    save();
+    page = 'dashboard';
+    render();
+  };
+
+  draw();
+  root.appendChild(el);
+}
+
+// ----------------------------------------------------------------
+// APP SHELL (sidebar + topbar)
+// ----------------------------------------------------------------
+
+function renderApp(root) {
+  const u      = state.currentUser;
+  const unread = state.notifications.filter(n => !n.read).length;
+
+  const navGroups = [
+    {
+      label: 'Main',
+      items: [
+        { id: 'dashboard', icon: 'ti-dashboard',       label: 'Dashboard' },
+        { id: 'farms',     icon: 'ti-building-estate',  label: 'Farms'     }
+      ]
+    },
+    {
+      label: 'Manage',
+      items: [
+        { id: 'crops',      icon: 'ti-seeding',    label: 'Crops'          },
+        { id: 'employees',  icon: 'ti-users',      label: 'Employees'      },
+        { id: 'activities', icon: 'ti-list-check', label: 'Activity Logs'  }
+      ]
+    },
+    {
+      label: 'Insights',
+      items: [
+        { id: 'reports', icon: 'ti-chart-bar', label: 'Reports & Analytics' }
+      ]
+    }
+  ];
+
+  // Admin-only section
+  if (u.role === 'Admin') {
+    navGroups[2].items.push({ id: 'users', icon: 'ti-shield-lock', label: 'User Management' });
+  }
+
+  root.innerHTML = `
+    <div class="app">
+      <!-- Sidebar overlay for mobile -->
+      <div class="sidebar-overlay ${sidebarOpen ? 'show' : ''}" onclick="toggleSidebar()"></div>
+
+      <!-- Sidebar -->
+      <aside class="sidebar ${sidebarOpen ? 'open' : ''}">
+        <div class="sidebar-logo">
+          <div class="logo-icon"><i class="ti ti-plant-2"></i></div>
+          <span>FarmBook</span>
+        </div>
+
+        <nav>
+          ${navGroups.map(g => `
+            <div class="nav-group">
+              <div class="nav-label">${g.label}</div>
+              ${g.items.map(it => `
+                <div class="nav-item ${page === it.id ? 'active' : ''}" onclick="navigate('${it.id}')">
+                  <i class="ti ${it.icon}"></i>
+                  ${it.label}
+                </div>
+              `).join('')}
+            </div>
+          `).join('')}
+        </nav>
+
+        <div class="sidebar-footer">
+          <div class="user-card" onclick="navigate('profile')">
+            <div class="avatar">${initials(u.name)}</div>
+            <div class="user-info">
+              <p>${u.name}</p>
+              <span>${u.role}</span>
+            </div>
+            <i class="ti ti-chevron-right" style="margin-left:auto;font-size:14px;color:rgba(255,255,255,.4)"></i>
+          </div>
+          <div class="nav-item" onclick="logout()" style="margin-top:4px">
+            <i class="ti ti-logout"></i>Sign Out
+          </div>
+        </div>
+      </aside>
+
+      <!-- Main area -->
+      <div class="main">
+        <div class="topbar">
+          <div class="topbar-left">
+            <div class="hamburger" onclick="toggleSidebar()">
+              <i class="ti ti-menu-2" style="font-size:20px"></i>
+            </div>
+            <div class="page-title">${getPageTitle()}</div>
+          </div>
+          <div class="topbar-right">
+            <div class="icon-btn" onclick="toggleNotif()">
+              <i class="ti ti-bell" style="font-size:18px"></i>
+              ${unread > 0 ? '<div class="notif-dot"></div>' : ''}
+            </div>
+          </div>
+        </div>
+
+        <div class="content" id="content"></div>
+      </div>
+
+      ${showNotifPanel ? renderNotifPanel() : ''}
+      ${modal ? renderModal() : ''}
+    </div>`;
+
+  // Global nav handlers
+  window.navigate      = id  => { page = id; showNotifPanel = false; sidebarOpen = false; render(); };
+  window.toggleSidebar = ()  => { sidebarOpen    = !sidebarOpen;    render(); };
+  window.toggleNotif   = ()  => { showNotifPanel = !showNotifPanel; render(); };
+  window.logout        = ()  => { state.currentUser = null; save(); page = 'dashboard'; render(); };
+
+  // Render current page content
+  const content = document.getElementById('content');
+  const pages = {
+    dashboard: renderDashboard,
+    farms:     renderFarms,
+    crops:     renderCrops,
+    employees: renderEmployees,
+    activities:renderActivities,
+    reports:   renderReports,
+    users:     renderUsers,
+    profile:   renderProfile
+  };
+  (pages[page] || renderDashboard)(content);
+
+  if (modal) attachModalHandlers();
+}
+
+function getPageTitle() {
+  const titles = {
+    dashboard:  'Dashboard',
+    farms:      'Farm Management',
+    crops:      'Crop Management',
+    employees:  'Employee Management',
+    activities: 'Activity Logs',
+    reports:    'Reports & Analytics',
+    users:      'User Management',
+    profile:    'My Profile'
+  };
+  return titles[page] || 'FarmBook';
+}
+
+// ----------------------------------------------------------------
+// NOTIFICATIONS PANEL
+// ----------------------------------------------------------------
+
+function renderNotifPanel() {
+  const colorMap = { warning: '#f59e0b', success: '#16a34a', danger: '#dc2626', info: '#3b82f6' };
+  return `
+    <div class="notif-panel">
+      <div style="padding:14px 16px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center">
+        <strong style="font-size:14px">Notifications</strong>
+        <span style="font-size:12px;color:var(--green);cursor:pointer" onclick="markAllRead()">Mark all read</span>
+      </div>
+      ${state.notifications.length === 0
+        ? '<div class="empty-state"><i class="ti ti-bell-off"></i><p>No notifications</p></div>'
+        : state.notifications.map(n => `
+            <div class="notif-item" style="${!n.read ? 'background:#f0fdf4' : ''}">
+              <div class="notif-dot-color" style="background:${colorMap[n.type] || '#3b82f6'}"></div>
+              <div>
+                <p>${n.title}</p>
+                <p style="font-size:12px;color:var(--muted)">${n.message}</p>
+                <span>${n.date}</span>
+              </div>
+            </div>
+          `).join('')
+      }
+    </div>`;
+}
+
+window.markAllRead = () => { state.notifications.forEach(n => n.read = true); save(); render(); };
+
+// ----------------------------------------------------------------
+// DASHBOARD
+// ----------------------------------------------------------------
+
+function renderDashboard(el) {
+  const totalFarms      = state.farms.length;
+  const totalCrops      = state.crops.length;
+  const totalEmp        = state.employees.length;
+  const harvestedCrops  = state.crops.filter(c => c.status === 'Harvested');
+  const totalYield      = harvestedCrops.reduce((s, c) => s + c.yield, 0);
+  const recentActivities= state.activities.slice(-5).reverse();
+  const upcomingHarvests= state.crops.filter(c => c.status === 'Growing').slice(0, 4);
+
+  el.innerHTML = `
+    <!-- Summary stats -->
+    <div class="stats-grid">
+      <div class="stat-card">
+        <div class="stat-icon green"><i class="ti ti-building-estate"></i></div>
+        <div class="stat-label">Total Farms</div>
+        <div class="stat-value">${totalFarms}</div>
+        <div class="stat-change"><i class="ti ti-trending-up"></i> Active farms</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon amber"><i class="ti ti-seeding"></i></div>
+        <div class="stat-label">Total Crops</div>
+        <div class="stat-value">${totalCrops}</div>
+        <div class="stat-change"><i class="ti ti-trending-up"></i> ${state.crops.filter(c => c.status === 'Growing').length} growing</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon blue"><i class="ti ti-users"></i></div>
+        <div class="stat-label">Employees</div>
+        <div class="stat-value">${totalEmp}</div>
+        <div class="stat-change"><i class="ti ti-circle-check"></i> ${state.employees.filter(e => e.status === 'Active').length} active</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon red"><i class="ti ti-chart-bar"></i></div>
+        <div class="stat-label">Total Yield</div>
+        <div class="stat-value">${totalYield.toLocaleString()}</div>
+        <div class="stat-change"><i class="ti ti-weight"></i> kg harvested</div>
+      </div>
+    </div>
+
+    <!-- Recent activities & upcoming harvests -->
+    <div class="grid-2" style="margin-bottom:24px">
+      <div class="card">
+        <div class="card-header">
+          <h3><i class="ti ti-clock" style="margin-right:6px"></i>Recent Activities</h3>
+          <span class="btn btn-sm" onclick="navigate('activities')">View all</span>
+        </div>
+        <div class="card-body">
+          ${recentActivities.length === 0
+            ? '<div class="empty-state"><i class="ti ti-list"></i><p>No activities yet</p></div>'
+            : recentActivities.map((a, i) => `
+                <div class="activity-item">
+                  <div class="activity-line">
+                    <div class="activity-dot" style="background:${['#52b788','#74c69d','#95d5b2','#b7e4c7','#d8f3dc'][i % 5]}"></div>
+                    ${i < recentActivities.length - 1 ? '<div class="activity-connector"></div>' : ''}
+                  </div>
+                  <div class="activity-content">
+                    <p>${a.type} — ${a.description.slice(0, 50)}${a.description.length > 50 ? '...' : ''}</p>
+                    <span>${a.date} · ${getFarmName(a.farmId)}</span>
+                  </div>
+                </div>
+              `).join('')
+          }
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h3><i class="ti ti-calendar" style="margin-right:6px"></i>Upcoming Harvests</h3>
+        </div>
+        <div class="card-body">
+          ${upcomingHarvests.length === 0
+            ? '<div class="empty-state"><i class="ti ti-plant"></i><p>No upcoming harvests</p></div>'
+            : upcomingHarvests.map(c => {
+                const pct = Math.min(100, Math.round(getDaysProgress(c.plantDate, c.harvestDate)));
+                return `
+                  <div style="margin-bottom:16px">
+                    <div style="display:flex;justify-content:space-between;margin-bottom:6px">
+                      <div>
+                        <strong style="font-size:13px">${c.name}</strong>
+                        <div style="font-size:11px;color:var(--muted)">${getFarmName(c.farmId)} · Due ${c.harvestDate}</div>
+                      </div>
+                      <span style="font-size:12px;font-weight:600;color:var(--green)">${pct}%</span>
+                    </div>
+                    <div class="progress-bar">
+                      <div class="progress-fill ${pct > 80 ? 'amber' : ''}" style="width:${pct}%"></div>
+                    </div>
+                  </div>`;
+              }).join('')
+          }
+        </div>
+      </div>
+    </div>
+
+    <!-- Farm overview table -->
+    <div class="card">
+      <div class="card-header">
+        <h3><i class="ti ti-building-estate" style="margin-right:6px"></i>Farm Overview</h3>
+        <button class="btn btn-sm btn-primary" onclick="navigate('farms')">
+          <i class="ti ti-plus"></i> Add Farm
+        </button>
+      </div>
+      <div class="card-body" style="padding:0">
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Farm Name</th><th>Location</th><th>Size</th><th>Specialization</th><th>Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${state.farms.map(f => `
+                <tr>
+                  <td><strong>${f.name}</strong></td>
+                  <td><i class="ti ti-map-pin" style="color:var(--muted)"></i> ${f.location}</td>
+                  <td>${f.size} ${f.unit}</td>
+                  <td>${f.specialization}</td>
+                  <td><span class="badge ${f.status === 'Active' ? 'green' : 'gray'}">${f.status}</span></td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>`;
+}
+
+// ----------------------------------------------------------------
+// FARMS PAGE
+// ----------------------------------------------------------------
+
+function renderFarms(el) {
+  el.innerHTML = `
+    <div class="section-header">
+      <h2>Farm Management</h2>
+      <button class="btn btn-primary" onclick="openModal('farm')">
+        <i class="ti ti-plus"></i> Add Farm
+      </button>
+    </div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:16px">
+      ${state.farms.map(f => `
+        <div class="card">
+          <div style="padding:18px">
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:12px">
+              <div>
+                <div style="font-size:16px;font-weight:700">${f.name}</div>
+                <div style="font-size:12px;color:var(--muted);margin-top:2px">
+                  <i class="ti ti-map-pin"></i> ${f.location}
+                </div>
+              </div>
+              <span class="badge ${f.status === 'Active' ? 'green' : 'gray'}">${f.status}</span>
+            </div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px">
+              <div style="background:var(--bg);border-radius:8px;padding:10px">
+                <div style="font-size:11px;color:var(--muted)">Size</div>
+                <div style="font-weight:600">${f.size} ${f.unit}</div>
+              </div>
+              <div style="background:var(--bg);border-radius:8px;padding:10px">
+                <div style="font-size:11px;color:var(--muted)">Crops</div>
+                <div style="font-weight:600">${state.crops.filter(c => c.farmId === f.id).length}</div>
+              </div>
+            </div>
+            <div style="font-size:12px;color:var(--muted);margin-bottom:14px">
+              <i class="ti ti-leaf" style="color:var(--green)"></i> ${f.specialization}
+            </div>
+            <div style="display:flex;gap:8px">
+              <button class="btn btn-sm" style="flex:1" onclick="openModal('farm','${f.id}')">
+                <i class="ti ti-edit"></i> Edit
+              </button>
+              <button class="btn btn-sm btn-danger" onclick="deleteFarm(${f.id})">
+                <i class="ti ti-trash"></i>
+              </button>
+            </div>
+          </div>
+        </div>
+      `).join('')}
+
+      <!-- Add new farm card -->
+      <div class="card" style="border:2px dashed var(--border);background:transparent;cursor:pointer;display:flex;align-items:center;justify-content:center;min-height:200px" onclick="openModal('farm')">
+        <div style="text-align:center;color:var(--muted)">
+          <i class="ti ti-plus" style="font-size:32px;display:block;margin-bottom:8px"></i>
+          <p>Add New Farm</p>
+        </div>
+      </div>
+    </div>`;
+
+  window.deleteFarm = id => {
+    if (confirm('Delete this farm? All linked data will remain but will show as orphaned.')) {
+      state.farms = state.farms.filter(f => f.id !== id);
+      save();
+      renderFarms(el);
+    }
+  };
+}
+
+// ----------------------------------------------------------------
+// CROPS PAGE
+// ----------------------------------------------------------------
+
+function renderCrops(el) {
+  el.innerHTML = `
+    <div class="section-header">
+      <h2>Crop Management</h2>
+      <button class="btn btn-primary" onclick="openModal('crop')">
+        <i class="ti ti-plus"></i> Add Crop
+      </button>
+    </div>
+    <div class="card">
+      <div class="card-body" style="padding:0">
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Crop</th><th>Farm</th><th>Plant Date</th><th>Harvest Date</th>
+                <th>Progress</th><th>Yield</th><th>Status</th><th>Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${state.crops.length === 0
+                ? '<tr><td colspan="8"><div class="empty-state"><i class="ti ti-seeding"></i><p>No crops added yet</p></div></td></tr>'
+                : state.crops.map(c => {
+                    const pct = Math.min(100, getDaysProgress(c.plantDate, c.harvestDate));
+                    return `
+                      <tr>
+                        <td><strong>${c.name}</strong></td>
+                        <td>${getFarmName(c.farmId)}</td>
+                        <td>${c.plantDate}</td>
+                        <td>${c.harvestDate}</td>
+                        <td style="min-width:100px">
+                          <div class="progress-bar" style="margin-bottom:3px">
+                            <div class="progress-fill" style="width:${pct}%"></div>
+                          </div>
+                          <span style="font-size:11px;color:var(--muted)">${Math.round(pct)}%</span>
+                        </td>
+                        <td>${c.status === 'Harvested' ? c.yield + ' ' + c.unit : '—'}</td>
+                        <td><span class="badge ${c.status === 'Harvested' ? 'green' : c.status === 'Growing' ? 'amber' : 'gray'}">${c.status}</span></td>
+                        <td>
+                          <div style="display:flex;gap:4px">
+                            <button class="btn btn-sm" onclick="openModal('crop','${c.id}')"><i class="ti ti-edit"></i></button>
+                            <button class="btn btn-sm btn-danger" onclick="deleteCrop(${c.id})"><i class="ti ti-trash"></i></button>
+                          </div>
+                        </td>
+                      </tr>`;
+                  }).join('')
+              }
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>`;
+
+  window.deleteCrop = id => {
+    if (confirm('Delete this crop?')) {
+      state.crops = state.crops.filter(c => c.id !== id);
+      save();
+      renderCrops(el);
+    }
+  };
+}
+
+// ----------------------------------------------------------------
+// EMPLOYEES PAGE
+// ----------------------------------------------------------------
+
+function renderEmployees(el) {
+  el.innerHTML = `
+    <div class="section-header">
+      <h2>Employee Management</h2>
+      <button class="btn btn-primary" onclick="openModal('employee')">
+        <i class="ti ti-plus"></i> Add Employee
+      </button>
+    </div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:16px">
+      ${state.employees.length === 0
+        ? '<div class="empty-state"><i class="ti ti-users"></i><p>No employees yet</p></div>'
+        : state.employees.map(emp => `
+            <div class="card">
+              <div style="padding:18px">
+                <div style="display:flex;align-items:center;gap:12px;margin-bottom:14px">
+                  <div class="avatar" style="background:var(--green-pale);color:var(--green);width:44px;height:44px;font-size:15px">
+                    ${initials(emp.name)}
+                  </div>
+                  <div>
+                    <div style="font-weight:700;font-size:14px">${emp.name}</div>
+                    <div style="font-size:12px;color:var(--muted)">${emp.role}</div>
+                  </div>
+                </div>
+                <div style="font-size:12px;margin-bottom:10px">
+                  <i class="ti ti-phone" style="color:var(--muted)"></i> ${emp.phone}
+                </div>
+                <div style="font-size:12px;margin-bottom:10px">
+                  <i class="ti ti-building-estate" style="color:var(--muted)"></i> ${getFarmName(emp.farmId)}
+                </div>
+                <div style="font-size:12px;margin-bottom:14px">
+                  <i class="ti ti-list-check" style="color:var(--muted)"></i>
+                  ${state.activities.filter(a => a.employeeId === emp.id).length} activities logged
+                </div>
+                <div style="display:flex;gap:8px;justify-content:space-between;align-items:center">
+                  <span class="badge ${emp.status === 'Active' ? 'green' : 'gray'}">${emp.status}</span>
+                  <div style="display:flex;gap:6px">
+                    <button class="btn btn-sm" onclick="openModal('employee','${emp.id}')"><i class="ti ti-edit"></i></button>
+                    <button class="btn btn-sm btn-danger" onclick="deleteEmp(${emp.id})"><i class="ti ti-trash"></i></button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          `).join('')
+      }
+    </div>`;
+
+  window.deleteEmp = id => {
+    if (confirm('Remove this employee?')) {
+      state.employees = state.employees.filter(e => e.id !== id);
+      save();
+      renderEmployees(el);
+    }
+  };
+}
+
+// ----------------------------------------------------------------
+// ACTIVITY LOGS PAGE
+// ----------------------------------------------------------------
+
+function renderActivities(el) {
+  el.innerHTML = `
+    <div class="section-header">
+      <h2>Daily Activity Logs</h2>
+      <button class="btn btn-primary" onclick="openModal('activity')">
+        <i class="ti ti-plus"></i> Log Activity
+      </button>
+    </div>
+    <div class="card">
+      <div class="card-body" style="padding:0">
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Date</th><th>Farm</th><th>Type</th><th>Description</th>
+                <th>Employee</th><th>Inputs</th><th>Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${state.activities.length === 0
+                ? '<tr><td colspan="7"><div class="empty-state"><i class="ti ti-list"></i><p>No activities yet</p></div></td></tr>'
+                : [...state.activities].reverse().map(a => `
+                    <tr>
+                      <td>${a.date}</td>
+                      <td>${getFarmName(a.farmId)}</td>
+                      <td><span class="badge blue">${a.type}</span></td>
+                      <td style="max-width:200px">
+                        ${a.description.slice(0, 60)}${a.description.length > 60 ? '...' : ''}
+                      </td>
+                      <td>${getEmpName(a.employeeId)}</td>
+                      <td>${a.inputs.map(i => `${i.qty}${i.unit} ${i.name}`).join(', ') || '—'}</td>
+                      <td>
+                        <button class="btn btn-sm btn-danger" onclick="deleteActivity(${a.id})">
+                          <i class="ti ti-trash"></i>
+                        </button>
+                      </td>
+                    </tr>
+                  `).join('')
+              }
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>`;
+
+  window.deleteActivity = id => {
+    if (confirm('Delete this activity log?')) {
+      state.activities = state.activities.filter(a => a.id !== id);
+      save();
+      renderActivities(el);
+    }
+  };
+}
+
+// ----------------------------------------------------------------
+// REPORTS PAGE
+// ----------------------------------------------------------------
+
+function renderReports(el) {
+  const totalYield = state.crops
+    .filter(c => c.status === 'Harvested')
+    .reduce((s, c) => s + c.yield, 0);
+
+  const byFarm = state.farms.map(f => ({
+    name:       f.name.split(' ')[0],
+    fullName:   f.name,
+    yield:      state.crops.filter(c => c.farmId === f.id && c.status === 'Harvested').reduce((s, c) => s + c.yield, 0),
+    crops:      state.crops.filter(c => c.farmId === f.id).length,
+    employees:  state.employees.filter(e => e.farmId === f.id).length,
+    activities: state.activities.filter(a => a.farmId === f.id).length
+  }));
+
+  const activityTypes = [...new Set(state.activities.map(a => a.type))];
+  const actCounts     = activityTypes.map(t => state.activities.filter(a => a.type === t).length);
+
+  el.innerHTML = `
+    <div class="section-header"><h2>Reports & Analytics</h2></div>
+
+    <div class="stats-grid" style="margin-bottom:24px">
+      <div class="stat-card">
+        <div class="stat-icon green"><i class="ti ti-chart-bar"></i></div>
+        <div class="stat-label">Total Yield</div>
+        <div class="stat-value">${totalYield.toLocaleString()}</div>
+        <div class="stat-change">kg harvested</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon amber"><i class="ti ti-list-check"></i></div>
+        <div class="stat-label">Activities Logged</div>
+        <div class="stat-value">${state.activities.length}</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon blue"><i class="ti ti-seeding"></i></div>
+        <div class="stat-label">Crop Varieties</div>
+        <div class="stat-value">${state.crops.length}</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon red"><i class="ti ti-users"></i></div>
+        <div class="stat-label">Workforce</div>
+        <div class="stat-value">${state.employees.length}</div>
+      </div>
+    </div>
+
+    <!-- Charts -->
+    <div class="grid-2" style="margin-bottom:24px">
+      <div class="card">
+        <div class="card-header"><h3>Yield by Farm (kg)</h3></div>
+        <div class="card-body"><div class="chart-container"><canvas id="yieldChart"></canvas></div></div>
+      </div>
+      <div class="card">
+        <div class="card-header"><h3>Activities by Type</h3></div>
+        <div class="card-body"><div class="chart-container"><canvas id="actChart"></canvas></div></div>
+      </div>
+    </div>
+
+    <!-- Performance table -->
+    <div class="card" style="margin-bottom:24px">
+      <div class="card-header"><h3>Farm Performance Summary</h3></div>
+      <div class="card-body" style="padding:0">
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Farm</th><th>Crops</th><th>Employees</th>
+                <th>Activities</th><th>Total Yield (kg)</th><th>Performance</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${byFarm.map(f => {
+                const score = Math.min(100, Math.round(
+                  (f.activities / Math.max(1, state.activities.length)) * 100 + f.crops * 15
+                ));
+                return `
+                  <tr>
+                    <td><strong>${f.fullName}</strong></td>
+                    <td>${f.crops}</td>
+                    <td>${f.employees}</td>
+                    <td>${f.activities}</td>
+                    <td>${f.yield.toLocaleString()}</td>
+                    <td style="min-width:120px">
+                      <div class="progress-bar">
+                        <div class="progress-fill ${score > 70 ? '' : score > 40 ? 'amber' : 'red'}" style="width:${score}%"></div>
+                      </div>
+                      <span style="font-size:11px;color:var(--muted)">${score}%</span>
+                    </td>
+                  </tr>`;
+              }).join('')}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- AI Insights -->
+    <div class="card">
+      <div class="card-header">
+        <h3><i class="ti ti-bulb" style="color:#f59e0b;margin-right:6px"></i>AI Insights & Recommendations</h3>
+      </div>
+      <div class="card-body" id="ai-insights">
+        <p style="color:var(--muted);font-size:13px;margin-bottom:14px">
+          Click the button to generate AI-powered farming recommendations based on your current data.
+        </p>
+        <button class="btn btn-primary" onclick="loadInsights()">
+          <i class="ti ti-sparkles"></i> Generate AI Insights
+        </button>
+      </div>
+    </div>`;
+
+  // Draw charts after DOM is ready
+  setTimeout(() => {
+    const yc = document.getElementById('yieldChart');
+    const ac = document.getElementById('actChart');
+
+    if (yc && typeof Chart !== 'undefined') {
+      new Chart(yc, {
+        type: 'bar',
+        data: {
+          labels: byFarm.map(f => f.name),
+          datasets: [{
+            label: 'Yield (kg)',
+            data: byFarm.map(f => f.yield),
+            backgroundColor: 'rgba(82,183,136,.7)',
+            borderColor: '#2d6a4f',
+            borderWidth: 1.5,
+            borderRadius: 6
+          }]
+        },
+        options: {
+          responsive: true, maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: {
+            y: { beginAtZero: true, grid: { color: 'rgba(0,0,0,.06)' } },
+            x: { grid: { display: false } }
+          }
+        }
+      });
+    }
+
+    if (ac && typeof Chart !== 'undefined') {
+      new Chart(ac, {
+        type: 'doughnut',
+        data: {
+          labels: activityTypes.length ? activityTypes : ['No data'],
+          datasets: [{
+            data: activityTypes.length ? actCounts : [1],
+            backgroundColor: ['#52b788','#74c69d','#95d5b2','#2d6a4f','#b7e4c7'],
+            borderWidth: 2
+          }]
+        },
+        options: {
+          responsive: true, maintainAspectRatio: false,
+          plugins: {
+            legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 12 } } }
+          }
+        }
+      });
+    }
+  }, 100);
+
+  // AI Insights via Anthropic API
+  window.loadInsights = async () => {
+    const box = document.getElementById('ai-insights');
+    box.innerHTML = `
+      <div style="display:flex;align-items:center;gap:10px;color:var(--muted);padding:8px 0">
+        <i class="ti ti-loader" style="font-size:20px"></i>
+        Analysing your farm data...
+      </div>`;
+
+    const summary = [
+      `Farms: ${state.farms.length}`,
+      `Crops: ${state.crops.length} (${state.crops.filter(c => c.status === 'Growing').length} growing, ${state.crops.filter(c => c.status === 'Harvested').length} harvested)`,
+      `Employees: ${state.employees.length}`,
+      `Activities logged: ${state.activities.length}`,
+      `Total yield recorded: ${totalYield}kg`,
+      `Activity types: ${activityTypes.join(', ') || 'none'}`
+    ].join('. ');
+
+    try {
+      const response = await fetch('https://api.anthropic.com/v1/messages', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          model: 'claude-sonnet-4-20250514',
+          max_tokens: 1000,
+          messages: [{
+            role: 'user',
+            content: `You are an agricultural advisor for farmers in West Africa (Nigeria context). Based on this farm management data: ${summary}. Provide 4 specific, actionable farming insights and recommendations. Format each with a short bold-style heading followed by 1-2 practical sentences. Be practical, use real farming knowledge, and tailor advice to the Nigerian/West African context.`
+          }]
+        })
+      });
+
+      const data = await response.json();
+      const text = data.content?.map(c => c.text || '').join('') || '';
+
+      box.innerHTML = `
+        <div style="font-size:13px;line-height:1.9;color:var(--text);white-space:pre-wrap">${text}</div>`;
+
+    } catch (err) {
+      // Fallback insights when API isn't available
+      box.innerHTML = `
+        <div style="font-size:13px;color:var(--muted);line-height:1.8;padding:8px 0">
+          <strong style="color:var(--text)">Crop Rotation Advisory</strong><br>
+          With ${state.crops.length} crop varieties, consider rotating crops each season to reduce soil depletion and break pest cycles naturally.<br><br>
+          <strong style="color:var(--text)">Activity Logging</strong><br>
+          You have ${state.activities.length} activities logged across ${state.farms.length} farms. Logging at least one activity per week per farm will give you better yield insights over time.<br><br>
+          <strong style="color:var(--text)">Harvest Planning</strong><br>
+          ${state.crops.filter(c => c.status === 'Growing').length} crops are currently growing. Set reminders 2 weeks before each harvest date to prepare storage and labour.<br><br>
+          <strong style="color:var(--text)">Workforce Optimization</strong><br>
+          With ${state.employees.length} employees on record, ensure task assignments are logged in the Activity section to track productivity per worker.
+        </div>`;
+    }
+  };
+}
+
+// ----------------------------------------------------------------
+// USER MANAGEMENT PAGE (Admin only)
+// ----------------------------------------------------------------
+
+function renderUsers(el) {
+  el.innerHTML = `
+    <div class="section-header"><h2>User Management</h2></div>
+    <div class="card">
+      <div class="card-body" style="padding:0">
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>Name</th><th>Email</th><th>Role</th><th>Actions</th></tr>
+            </thead>
+            <tbody>
+              ${state.users.map(u => `
+                <tr>
+                  <td>
+                    <div style="display:flex;align-items:center;gap:10px">
+                      <div class="avatar" style="width:32px;height:32px;font-size:12px;background:var(--green-pale);color:var(--green)">
+                        ${initials(u.name)}
+                      </div>
+                      <strong>${u.name}</strong>
+                    </div>
+                  </td>
+                  <td>${u.email}</td>
+                  <td>
+                    <span class="badge ${u.role === 'Admin' ? 'red' : u.role === 'Supervisor' ? 'blue' : 'green'}">
+                      ${u.role}
+                    </span>
+                  </td>
+                  <td>
+                    ${u.id !== state.currentUser?.id
+                      ? `<button class="btn btn-sm btn-danger" onclick="deleteUser(${u.id})"><i class="ti ti-trash"></i></button>`
+                      : '<span style="color:var(--muted);font-size:12px">You</span>'
+                    }
+                  </td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>`;
+
+  window.deleteUser = id => {
+    if (confirm('Delete this user account?')) {
+      state.users = state.users.filter(u => u.id !== id);
+      save();
+      renderUsers(el);
+    }
+  };
+}
+
+// ----------------------------------------------------------------
+// PROFILE PAGE
+// ----------------------------------------------------------------
+
+function renderProfile(el) {
+  const u = state.currentUser;
+  el.innerHTML = `
+    <div class="section-header"><h2>My Profile</h2></div>
+    <div class="card" style="max-width:500px">
+      <div class="card-body">
+        <div style="display:flex;align-items:center;gap:16px;margin-bottom:24px">
+          <div class="avatar" style="width:60px;height:60px;font-size:22px;background:var(--green-pale);color:var(--green)">
+            ${initials(u.name)}
+          </div>
+          <div>
+            <div style="font-size:18px;font-weight:700">${u.name}</div>
+            <div style="color:var(--muted)">${u.email}</div>
+            <span class="badge ${u.role === 'Admin' ? 'red' : u.role === 'Supervisor' ? 'blue' : 'green'}" style="margin-top:6px">
+              ${u.role}
+            </span>
+          </div>
+        </div>
+        <div style="background:var(--bg);border-radius:10px;padding:16px">
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+            <div>
+              <div style="font-size:11px;color:var(--muted)">Farms</div>
+              <div style="font-size:20px;font-weight:700">${state.farms.length}</div>
+            </div>
+            <div>
+              <div style="font-size:11px;color:var(--muted)">Activities</div>
+              <div style="font-size:20px;font-weight:700">${state.activities.length}</div>
+            </div>
+            <div>
+              <div style="font-size:11px;color:var(--muted)">Crops</div>
+              <div style="font-size:20px;font-weight:700">${state.crops.length}</div>
+            </div>
+            <div>
+              <div style="font-size:11px;color:var(--muted)">Employees</div>
+              <div style="font-size:20px;font-weight:700">${state.employees.length}</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>`;
+}
+
+// ----------------------------------------------------------------
+// MODAL SYSTEM
+// ----------------------------------------------------------------
+
+function openModal(type, id) {
+  editItem = id ? { type, id } : null;
+  modal    = type;
+  render();
+}
+window.openModal = openModal;
+
+function renderModal() {
+  const type = modal;
+  const item = editItem?.id ? findItem(type, editItem.id) : null;
+
+  const farmOptions    = state.farms.map(f => `<option value="${f.id}" ${item?.farmId === f.id ? 'selected' : ''}>${f.name}</option>`).join('');
+  const empOptions     = state.employees.map(e => `<option value="${e.id}" ${item?.employeeId === e.id ? 'selected' : ''}>${e.name}</option>`).join('');
+
+  const forms = {
+    farm: `
+      <div class="form-row">
+        <div class="form-group">
+          <label>Farm Name</label>
+          <input id="m-name" placeholder="e.g. Green Valley Farm" value="${item?.name || ''}" />
+        </div>
+        <div class="form-group">
+          <label>Location</label>
+          <input id="m-loc" placeholder="e.g. Ogun State, Nigeria" value="${item?.location || ''}" />
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>Size</label>
+          <input id="m-size" type="number" placeholder="50" value="${item?.size || ''}" />
+        </div>
+        <div class="form-group">
+          <label>Unit</label>
+          <select id="m-unit">
+            <option ${item?.unit === 'hectares' || !item ? 'selected' : ''}>hectares</option>
+            <option ${item?.unit === 'acres'    ? 'selected' : ''}>acres</option>
+            <option ${item?.unit === 'plots'    ? 'selected' : ''}>plots</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-group">
+        <label>Specialization</label>
+        <input id="m-spec" placeholder="e.g. Maize & Cassava" value="${item?.specialization || ''}" />
+      </div>
+      <div class="form-group">
+        <label>Status</label>
+        <select id="m-status">
+          <option ${item?.status === 'Active' || !item ? 'selected' : ''}>Active</option>
+          <option ${item?.status === 'Inactive' ? 'selected' : ''}>Inactive</option>
+        </select>
+      </div>`,
+
+    crop: `
+      <div class="form-row">
+        <div class="form-group">
+          <label>Crop Name</label>
+          <input id="m-name" placeholder="e.g. Maize" value="${item?.name || ''}" />
+        </div>
+        <div class="form-group">
+          <label>Farm</label>
+          <select id="m-farm">${farmOptions}</select>
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>Plant Date</label>
+          <input id="m-plant" type="date" value="${item?.plantDate || ''}" />
+        </div>
+        <div class="form-group">
+          <label>Harvest Date</label>
+          <input id="m-harvest" type="date" value="${item?.harvestDate || ''}" />
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>Expected Yield (kg)</label>
+          <input id="m-exp" type="number" placeholder="500" value="${item?.expectedYield || ''}" />
+        </div>
+        <div class="form-group">
+          <label>Status</label>
+          <select id="m-status">
+            <option ${item?.status === 'Growing'   || !item ? 'selected' : ''}>Growing</option>
+            <option ${item?.status === 'Harvested' ? 'selected' : ''}>Harvested</option>
+            <option ${item?.status === 'Failed'    ? 'selected' : ''}>Failed</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-row" id="yield-row" style="${item?.status === 'Harvested' ? '' : 'display:none'}">
+        <div class="form-group">
+          <label>Actual Yield (kg)</label>
+          <input id="m-yield" type="number" value="${item?.yield || 0}" />
+        </div>
+      </div>`,
+
+    employee: `
+      <div class="form-row">
+        <div class="form-group">
+          <label>Full Name</label>
+          <input id="m-name" placeholder="Employee full name" value="${item?.name || ''}" />
+        </div>
+        <div class="form-group">
+          <label>Role</label>
+          <input id="m-role" placeholder="e.g. Field Worker, Supervisor" value="${item?.role || ''}" />
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>Phone</label>
+          <input id="m-phone" placeholder="08012345678" value="${item?.phone || ''}" />
+        </div>
+        <div class="form-group">
+          <label>Farm</label>
+          <select id="m-farm">${farmOptions}</select>
+        </div>
+      </div>
+      <div class="form-group">
+        <label>Status</label>
+        <select id="m-status">
+          <option ${item?.status === 'Active' || !item ? 'selected' : ''}>Active</option>
+          <option ${item?.status === 'Inactive' ? 'selected' : ''}>Inactive</option>
+        </select>
+      </div>`,
+
+    activity: `
+      <div class="form-row">
+        <div class="form-group">
+          <label>Date</label>
+          <input id="m-date" type="date" value="${item?.date || new Date().toISOString().split('T')[0]}" />
+        </div>
+        <div class="form-group">
+          <label>Farm</label>
+          <select id="m-farm">${farmOptions}</select>
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>Activity Type</label>
+          <select id="m-type">
+            ${['Planting','Fertilizing','Weeding','Irrigation','Pest Control','Feeding','Harvesting','Other']
+              .map(t => `<option ${item?.type === t ? 'selected' : ''}>${t}</option>`).join('')}
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Employee</label>
+          <select id="m-emp">${empOptions}</select>
+        </div>
+      </div>
+      <div class="form-group">
+        <label>Description</label>
+        <textarea id="m-desc" placeholder="Describe the activity in detail...">${item?.description || ''}</textarea>
+      </div>
+      <div class="form-group">
+        <label>Input Used (optional)</label>
+        <div style="display:grid;grid-template-columns:2fr 1fr 1fr;gap:8px">
+          <input id="m-inp-name" placeholder="e.g. NPK Fertilizer"   value="${item?.inputs?.[0]?.name  || ''}" />
+          <input id="m-inp-qty"  placeholder="Qty" type="number"      value="${item?.inputs?.[0]?.qty   || ''}" />
+          <input id="m-inp-unit" placeholder="e.g. kg"               value="${item?.inputs?.[0]?.unit  || 'kg'}" />
+        </div>
+      </div>`
+  };
+
+  const titles = {
+    farm:     item ? 'Edit Farm'      : 'Add New Farm',
+    crop:     item ? 'Edit Crop'      : 'Add New Crop',
+    employee: item ? 'Edit Employee'  : 'Add Employee',
+    activity: item ? 'Edit Activity'  : 'Log Activity'
+  };
+
+  return `
+    <div class="modal-overlay" onclick="closeModalOverlay(event)">
+      <div class="modal">
+        <div class="modal-header">
+          <h2>${titles[type]}</h2>
+          <button class="icon-btn" onclick="closeModal()"><i class="ti ti-x"></i></button>
+        </div>
+        <div class="modal-body">${forms[type] || ''}</div>
+        <div class="modal-footer">
+          <button class="btn" onclick="closeModal()">Cancel</button>
+          <button class="btn btn-primary" onclick="saveModal('${type}')">
+            <i class="ti ti-check"></i> ${item ? 'Update' : 'Save'}
+          </button>
+        </div>
+      </div>
+    </div>`;
+}
+
+function attachModalHandlers() {
+  const s = document.getElementById('m-status');
+  if (s && modal === 'crop') {
+    s.addEventListener('change', () => {
+      const row = document.getElementById('yield-row');
+      if (row) row.style.display = s.value === 'Harvested' ? '' : 'none';
+    });
+  }
+  window.closeModalOverlay = e => {
+    if (e.target.classList.contains('modal-overlay')) closeModal();
+  };
+}
+
+window.closeModal = () => { modal = null; editItem = null; render(); };
+
+window.saveModal = type => {
+  const g = id => document.getElementById(id)?.value;
+  let obj = {};
+
+  if (type === 'farm') {
+    if (!g('m-name')) { alert('Please enter a farm name.'); return; }
+    obj = {
+      name: g('m-name'), location: g('m-loc'),
+      size: Number(g('m-size')), unit: g('m-unit'),
+      specialization: g('m-spec'), status: g('m-status')
+    };
+    if (editItem?.id) state.farms = state.farms.map(f => f.id === Number(editItem.id) ? { ...f, ...obj } : f);
+    else              state.farms.push({ ...obj, id: Date.now() });
+
+  } else if (type === 'crop') {
+    if (!g('m-name')) { alert('Please enter a crop name.'); return; }
+    const st = g('m-status');
+    obj = {
+      name: g('m-name'), farmId: Number(g('m-farm')),
+      plantDate: g('m-plant'), harvestDate: g('m-harvest'),
+      expectedYield: Number(g('m-exp')), unit: 'kg',
+      status: st,
+      yield: st === 'Harvested' ? Number(g('m-yield') || 0) : 0
+    };
+    if (editItem?.id) state.crops = state.crops.map(c => c.id === Number(editItem.id) ? { ...c, ...obj } : c);
+    else              state.crops.push({ ...obj, id: Date.now() });
+
+  } else if (type === 'employee') {
+    if (!g('m-name')) { alert('Please enter the employee name.'); return; }
+    obj = {
+      name: g('m-name'), role: g('m-role'), phone: g('m-phone'),
+      farmId: Number(g('m-farm')), status: g('m-status'), tasks: []
+    };
+    if (editItem?.id) state.employees = state.employees.map(e => e.id === Number(editItem.id) ? { ...e, ...obj } : e);
+    else              state.employees.push({ ...obj, id: Date.now() });
+
+  } else if (type === 'activity') {
+    const inpName = g('m-inp-name');
+    const inputs  = inpName ? [{ name: inpName, qty: g('m-inp-qty'), unit: g('m-inp-unit') }] : [];
+    obj = {
+      farmId: Number(g('m-farm')), date: g('m-date'),
+      type: g('m-type'), description: g('m-desc'),
+      employeeId: Number(g('m-emp')), inputs
+    };
+    if (editItem?.id) {
+      state.activities = state.activities.map(a => a.id === Number(editItem.id) ? { ...a, ...obj } : a);
+    } else {
+      state.activities.push({ ...obj, id: Date.now() });
+      state.notifications.unshift({
+        id: Date.now(), type: 'info',
+        title: 'Activity logged',
+        message: `${g('m-type')} logged on ${getFarmName(Number(g('m-farm')))}`,
+        date: g('m-date'), read: false
+      });
+    }
+  }
+
+  save();
+  modal    = null;
+  editItem = null;
+  render();
+};
+
+// ----------------------------------------------------------------
+// UTILITY FUNCTIONS
+// ----------------------------------------------------------------
+
+function getFarmName(id) {
+  return state.farms.find(f => f.id === id)?.name || 'Unknown Farm';
+}
+
+function getEmpName(id) {
+  return state.employees.find(e => e.id === id)?.name || 'Unknown';
+}
+
+function findItem(type, id) {
+  const n = Number(id);
+  if (type === 'farm')     return state.farms.find(f => f.id === n);
+  if (type === 'crop')     return state.crops.find(c => c.id === n);
+  if (type === 'employee') return state.employees.find(e => e.id === n);
+  if (type === 'activity') return state.activities.find(a => a.id === n);
+}
+
+function initials(name) {
+  return (name || '?').split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase();
+}
+
+function getDaysProgress(plantDate, harvestDate) {
+  const now   = new Date();
+  const start = new Date(plantDate);
+  const end   = new Date(harvestDate);
+  const total = end - start;
+  const elapsed = now - start;
+  return total > 0 ? (elapsed / total) * 100 : 0;
+}
+
+// ----------------------------------------------------------------
+// BOOT
+// ----------------------------------------------------------------
+render();
+</script>
+</body>
+</html>
